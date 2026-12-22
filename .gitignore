@@ -1,0 +1,12 @@
+# Xcode
+*.xcodeproj
+*.xcworkspace
+build/
+DerivedData/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+# Artifacts
+*.ipa

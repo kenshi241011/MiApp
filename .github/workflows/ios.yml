@@ -1,0 +1,40 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Usar el Xcode mas nuevo del Mac
+        run: |
+          XC=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - name: Generar el proyecto
+        run: |
+          curl -sSL -o /tmp/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/x.zip -d /tmp/x && /tmp/x/xcodegen/bin/xcodegen generate
+      - name: Compilar para el simulador
+        run: |
+          set -o pipefail
+          xcodebuild -project MiApp.xcodeproj -scheme MiApp \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+      - name: Armar el .ipa sin firmar
+        run: |
+          set -o pipefail
+          xcodebuild -project MiApp.xcodeproj -scheme MiApp -configuration Release \
+            -sdk iphoneos -archivePath build/MiApp.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | tail -n 40
+          mkdir -p build/Payload
+          cp -R build/MiApp.xcarchive/Products/Applications/MiApp.app build/Payload/
+          (cd build && zip -qr MiApp-sin-firmar.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiApp-ipa
+          path: build/MiApp-sin-firmar.ipa
